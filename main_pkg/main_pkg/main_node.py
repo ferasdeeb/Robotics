@@ -2,6 +2,7 @@
 
 from main_pkg.args import mode_argument
 mode_argument()
+import main_pkg.args as args  # args.isPID is set by mode_argument()
 
 import rclpy
 import math
@@ -30,6 +31,15 @@ twstmsg_ = None
 count = 0
 tracker_ = None  # Global tracker reference
 
+# --- PID Controller Variables for Right Wall Following ---
+desired_right_distance_ = 0.3  # Desired distance from the right wall in meters
+kp_ = 2.0
+ki_ = 0.0
+kd_ = 0.6
+previous_error_ = 0.0
+integral_ = 0.0
+dt_ = 0.2                      # Time between scans in seconds
+
 def timer_callback():
     global pub_, twstmsg_
     if twstmsg_ is not None:
@@ -53,6 +63,20 @@ def find_nearest(list):
     f_list = filter(lambda item: item > 0.0, list)  # exclude zeros
     return min(min(f_list, default=10), 10)
 
+def compute_pid(current_distance):
+    global previous_error_, integral_
+
+    # Positive error = too close to the wall = turn left
+    error = desired_right_distance_ - current_distance
+
+    integral_ = max(-1.0, min(1.0, integral_ + error * dt_))
+    derivative = (error - previous_error_) / dt_
+    previous_error_ = error
+
+    # Total control output (angular velocity), limited to +-1 rad/s
+    output = kp_ * error + ki_ * integral_ + kd_ * derivative
+    return max(-1.0, min(1.0, output))
+
 #Basic movement method
 def movement():
     global regions_, tracker_
@@ -63,6 +87,15 @@ def movement():
     print(f"[LiDAR]  Left: {regions['left']:.2f} | Front: {regions['front']:.2f} | Right: {regions['right']:.2f}\n")
 
     msg = Twist()
+
+    if args.isPID:
+        if regions['front'] < 0.2:
+            msg.linear.x = 0.0
+            msg.angular.z = 0.5  # Turn left away from obstacle
+        else:
+            msg.linear.x = 0.2
+            msg.angular.z = compute_pid(regions['right'])
+        return msg
 
     msg.linear.x = 0.2
     msg.angular.z = 0.0
