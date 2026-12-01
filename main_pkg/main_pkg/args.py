@@ -4,6 +4,7 @@ import argparse
 
 # Set by mode_argument(); read in main_node.py
 isPID = False
+isREF = False
 
 
 def str2bool(value):
@@ -14,11 +15,11 @@ def str2bool(value):
         return True
     if v in ("false", "f", "no", "n", "0"):
         return False
-    raise argparse.ArgumentTypeError("isPID must be true or false")
+    raise argparse.ArgumentTypeError("value must be true or false")
 
 
 def mode_argument():
-    global isPID
+    global isPID, isREF
 
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -35,8 +36,15 @@ def mode_argument():
         default=False,
         help="true: use the PID right-wall follower; false (default): existing behaviour")
 
+    parser.add_argument(
+        "-isREF",
+        type=str2bool,
+        default=False,
+        help="true: use the fuzzy logic right-edge follower (takes priority over -isPID); false (default): off")
+
     args = parser.parse_args()
     isPID = args.isPID
+    isREF = args.isREF
 
     if args.mode == "simulation":
         print("-- Code running in simulation environment --")
@@ -46,3 +54,6 @@ def mode_argument():
         os.environ["RMW_IMPLEMENTATION"] = "rmw_zenoh_cpp"
 
     print(f"-- PID control {'enabled' if isPID else 'disabled'} --")
+    print(f"-- Fuzzy right-edge following {'enabled' if isREF else 'disabled'} --")
+    if isPID and isREF:
+        print("-- Both -isPID and -isREF set: -isREF takes priority --")

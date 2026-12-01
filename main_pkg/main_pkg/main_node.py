@@ -16,6 +16,7 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import LaserScan
 
 from main_pkg.marker_node import MarkerTracker
+from main_pkg.fuzzy_controller import FuzzyRightEdgeController
 
 mynode_ = None
 pub_ = None
@@ -39,6 +40,9 @@ kd_ = 0.6
 previous_error_ = 0.0
 integral_ = 0.0
 dt_ = 0.2                      # Time between scans in seconds
+
+# --- Fuzzy Logic Controller for Right Edge Following (-isREF) ---
+fuzzy_ = FuzzyRightEdgeController(desired_distance=desired_right_distance_, dt=dt_)
 
 def timer_callback():
     global pub_, twstmsg_
@@ -87,6 +91,10 @@ def movement():
     print(f"[LiDAR]  Left: {regions['left']:.2f} | Front: {regions['front']:.2f} | Right: {regions['right']:.2f}\n")
 
     msg = Twist()
+
+    if args.isREF:
+        msg.linear.x, msg.angular.z = fuzzy_.compute(regions['right'], regions['front'])
+        return msg
 
     if args.isPID:
         if regions['front'] < 0.2:
